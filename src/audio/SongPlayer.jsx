@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useValley } from '../store'
+import { REEL } from '../night/tod'
 
-// Background song: autoplays on load (or on first pointer/key interaction if browser blocks autoplay)
-// and toggles independently via the top-right corner button.
-// Put your track at public/music/song.mp3 (or change SRC below).
 const SRC = '/music/song.mp3'
 
 const playIcon = <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path d="M8 5v14l11-7z" /></svg>
@@ -13,36 +11,51 @@ export default function SongPlayer() {
   const audio = useRef(null)
   const userPaused = useRef(false)
   const [playing, setPlaying] = useState(false)
+  const [blocked, setBlocked] = useState(false)
   const [missing, setMissing] = useState(false)
 
   useEffect(() => {
     const a = new Audio(SRC)
     a.loop = true
-    a.autoplay = true
+    a.preload = 'auto'
     a.volume = 0.5
     audio.current = a
 
     a.onerror = () => setMissing(true)
-    a.onplay = () => setPlaying(true)
+    a.onplay = () => {
+      setPlaying(true)
+      setBlocked(false)
+    }
     a.onpause = () => setPlaying(false)
 
-    const tryAutoplay = () => {
-      if (userPaused.current || !a.paused) return
-      a.play().then(() => {
+    const events = ['pointerdown', 'keydown', 'touchstart']
+    const removeUnlock = () => events.forEach((ev) => window.removeEventListener(ev, unlockOnGesture, true))
+
+    const unlockOnGesture = (e) => {
+      // Ignore clicks directly on the song button; its own onClick handles play/pause
+      if (e.target?.closest?.('.song-corner-btn')) {
         removeUnlock()
-      }).catch(() => {
-        setPlaying(false)
-      })
+        return
+      }
+      if (userPaused.current || !a.paused) {
+        removeUnlock()
+        return
+      }
+      a.play()
+        .then(() => removeUnlock())
+        .catch(() => {})
     }
 
-    const events = ['pointerdown', 'keydown', 'touchstart', 'wheel']
-    const removeUnlock = () => events.forEach((e) => window.removeEventListener(e, tryAutoplay))
-    events.forEach((e) => window.addEventListener(e, tryAutoplay, { passive: true }))
+    events.forEach((ev) => window.addEventListener(ev, unlockOnGesture, { capture: true, passive: true }))
 
-    // Attempt immediate autoplay on mount
-    tryAutoplay()
+    // Try immediate autoplay on load
+    a.play()
+      .then(() => removeUnlock())
+      .catch(() => {
+        setPlaying(false)
+        setBlocked(true)
+      })
 
-    // Also sync if global sound state is toggled explicitly
     const unsub = useValley.subscribe((s, prev) => {
       if (s.sound !== prev.sound) {
         if (s.sound) {
@@ -69,7 +82,9 @@ export default function SongPlayer() {
     if (!a || missing) return
     if (a.paused) {
       userPaused.current = false
-      a.play().catch(() => setPlaying(false))
+      a.play()
+        .then(() => setBlocked(false))
+        .catch(() => setPlaying(false))
     } else {
       userPaused.current = true
       a.pause()
@@ -78,15 +93,17 @@ export default function SongPlayer() {
 
   return (
     <button
-      className="pill icon song-corner-btn"
+      type="button"
+      className={`pill ${REEL && blocked && !playing && !missing ? '' : 'icon'} song-corner-btn`}
       onClick={toggle}
       disabled={missing}
       aria-label={playing ? 'Pause song' : 'Play song'}
       aria-pressed={playing}
       title={missing ? 'Add public/music/song.mp3 to play a song' : playing ? 'Pause song' : 'Play song'}
-      style={{ position: 'fixed', top: 18, right: 18, zIndex: 50 }}
+      style={{ position: 'fixed', top: 18, right: 18, zIndex: 999 }}
     >
       {playing ? pauseIcon : playIcon}
+      {REEL && blocked && !playing && !missing && <span>Tap for music</span>}
     </button>
   )
 }
