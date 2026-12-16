@@ -53,3 +53,10 @@ canvas { display: block; touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 
 .song-corner-btn { position: fixed !important; top: clamp(14px, 2.4vw, 28px) !important; right: clamp(16px, 3vw, 36px) !important; z-index: 50; }
+.song-corner-btn.song-prompt {
+  width: auto !important;
+  padding: 0 14px !important;
+}
+.song-corner-btn.song-prompt span {
+  display: inline !important;
+}

@@ -8,31 +8,21 @@ const playIcon = <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="
 const pauseIcon = <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
 
 export default function SongPlayer() {
-  const audio = useRef(null)
+  const audioRef = useRef(null)
   const userPaused = useRef(false)
   const [playing, setPlaying] = useState(false)
   const [blocked, setBlocked] = useState(false)
   const [missing, setMissing] = useState(false)
 
   useEffect(() => {
-    const a = new Audio(SRC)
-    a.loop = true
-    a.preload = 'auto'
+    const a = audioRef.current
+    if (!a) return
     a.volume = 0.5
-    audio.current = a
 
-    a.onerror = () => setMissing(true)
-    a.onplay = () => {
-      setPlaying(true)
-      setBlocked(false)
-    }
-    a.onpause = () => setPlaying(false)
-
-    const events = ['pointerdown', 'keydown', 'touchstart']
+    const events = ['pointerdown', 'keydown', 'touchstart', 'click']
     const removeUnlock = () => events.forEach((ev) => window.removeEventListener(ev, unlockOnGesture, true))
 
     const unlockOnGesture = (e) => {
-      // Ignore clicks directly on the song button; its own onClick handles play/pause
       if (e.target?.closest?.('.song-corner-btn')) {
         removeUnlock()
         return
@@ -42,15 +32,20 @@ export default function SongPlayer() {
         return
       }
       a.play()
-        .then(() => removeUnlock())
+        .then(() => {
+          setBlocked(false)
+          removeUnlock()
+        })
         .catch(() => {})
     }
 
     events.forEach((ev) => window.addEventListener(ev, unlockOnGesture, { capture: true, passive: true }))
 
-    // Try immediate autoplay on load
     a.play()
-      .then(() => removeUnlock())
+      .then(() => {
+        setBlocked(false)
+        removeUnlock()
+      })
       .catch(() => {
         setPlaying(false)
         setBlocked(true)
@@ -72,13 +67,12 @@ export default function SongPlayer() {
       removeUnlock()
       unsub()
       a.pause()
-      a.src = ''
     }
   }, [])
 
   const toggle = (e) => {
     e.stopPropagation()
-    const a = audio.current
+    const a = audioRef.current
     if (!a || missing) return
     if (a.paused) {
       userPaused.current = false
@@ -91,19 +85,36 @@ export default function SongPlayer() {
     }
   }
 
+  const showPrompt = REEL && blocked && !playing && !missing
+
   return (
-    <button
-      type="button"
-      className={`pill ${REEL && blocked && !playing && !missing ? '' : 'icon'} song-corner-btn`}
-      onClick={toggle}
-      disabled={missing}
-      aria-label={playing ? 'Pause song' : 'Play song'}
-      aria-pressed={playing}
-      title={missing ? 'Add public/music/song.mp3 to play a song' : playing ? 'Pause song' : 'Play song'}
-      style={{ position: 'fixed', top: 18, right: 18, zIndex: 999 }}
-    >
-      {playing ? pauseIcon : playIcon}
-      {REEL && blocked && !playing && !missing && <span>Tap for music</span>}
-    </button>
+    <>
+      <audio
+        ref={audioRef}
+        src={SRC}
+        loop
+        preload="auto"
+        playsInline
+        onPlay={() => {
+          setPlaying(true)
+          setBlocked(false)
+        }}
+        onPause={() => setPlaying(false)}
+        onError={() => setMissing(true)}
+      />
+      <button
+        type="button"
+        className={`pill ${showPrompt ? 'song-prompt' : 'icon'} song-corner-btn`}
+        onClick={toggle}
+        disabled={missing}
+        aria-label={playing ? 'Pause song' : 'Play song'}
+        aria-pressed={playing}
+        title={missing ? 'Add public/music/song.mp3 to play a song' : playing ? 'Pause song' : 'Play song'}
+        style={{ position: 'fixed', top: 18, right: 18, zIndex: 999 }}
+      >
+        {playing ? pauseIcon : playIcon}
+        {showPrompt && <span style={{ display: 'inline' }}>Tap for music</span>}
+      </button>
+    </>
   )
 }
