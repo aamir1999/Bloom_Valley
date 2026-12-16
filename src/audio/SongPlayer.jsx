@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useValley } from '../store'
-import { REEL } from '../night/tod'
+import { REEL, CODE } from '../night/tod'
 
+// Background song: autoplays on load (or on first pointer/key/wheel gesture if blocked)
+// and toggles via the top-right corner button.
+// Put your track at public/music/song.mp3 (or change SRC below).
 const SRC = '/music/song.mp3'
 
 const playIcon = <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path d="M8 5v14l11-7z" /></svg>
@@ -13,13 +16,14 @@ export default function SongPlayer() {
   const [playing, setPlaying] = useState(false)
   const [blocked, setBlocked] = useState(false)
   const [missing, setMissing] = useState(false)
+  const hideIcon = REEL && CODE
 
   useEffect(() => {
     const a = audioRef.current
     if (!a) return
     a.volume = 0.5
 
-    const events = ['pointerdown', 'keydown', 'touchstart', 'click']
+    const events = ['pointerdown', 'keydown', 'touchstart', 'wheel']
     const removeUnlock = () => events.forEach((ev) => window.removeEventListener(ev, unlockOnGesture, true))
 
     const unlockOnGesture = (e) => {
@@ -85,7 +89,7 @@ export default function SongPlayer() {
     }
   }
 
-  const showPrompt = REEL && blocked && !playing && !missing
+  const showPrompt = REEL && !CODE && blocked && !playing && !missing
 
   return (
     <>
@@ -102,19 +106,21 @@ export default function SongPlayer() {
         onPause={() => setPlaying(false)}
         onError={() => setMissing(true)}
       />
-      <button
-        type="button"
-        className={`pill ${showPrompt ? 'song-prompt' : 'icon'} song-corner-btn`}
-        onClick={toggle}
-        disabled={missing}
-        aria-label={playing ? 'Pause song' : 'Play song'}
-        aria-pressed={playing}
-        title={missing ? 'Add public/music/song.mp3 to play a song' : playing ? 'Pause song' : 'Play song'}
-        style={{ position: 'fixed', top: 18, right: 18, zIndex: 999 }}
-      >
-        {playing ? pauseIcon : playIcon}
-        {showPrompt && <span style={{ display: 'inline' }}>Tap for music</span>}
-      </button>
+      {!hideIcon && (
+        <button
+          type="button"
+          className={`pill ${showPrompt ? 'song-prompt' : 'icon'} song-corner-btn`}
+          onClick={toggle}
+          disabled={missing}
+          aria-label={playing ? 'Pause song' : 'Play song'}
+          aria-pressed={playing}
+          title={missing ? 'Add public/music/song.mp3 to play a song' : playing ? 'Pause song' : 'Play song'}
+          style={{ position: 'fixed', top: 18, right: 18, zIndex: 999 }}
+        >
+          {playing ? pauseIcon : playIcon}
+          {showPrompt && <span>Tap for music</span>}
+        </button>
+      )}
     </>
   )
 }
